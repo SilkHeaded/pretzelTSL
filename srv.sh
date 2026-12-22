@@ -40,22 +40,25 @@ check="exists"                      # do not change
 
 c_interface=""                      # set to none (recommended) to choose the interface
 c_ip="1.1.1.1"                      # to check network
-i_editor="nano -liEBm -T 4"         # editing a file
+i_editor="vim"                      # editing a file
+i_seditor="nano -liEBm -T 4"
 i_viewer="nano -vlwc"               # viewing a file
 c_upgrader="topgrade"               # the upgrader, like pacman -Syu, or apt update
-s_brightness="50%"                  # set brightness
+s_brightness="default"              # set brightness, set to "default" for default, or set to 21% or something like that
+top="htop"                          # set the top for top command
+u_check="false"                     # check for a new version on start
+s_audio="mute"                      # set volume, set to mute if no audio
 
-servicefunctionality="true"         # turn on services on start/shutdown
+servicefunctionality="false"        # turn on services on start/shutdown
 
 # services to start on boot, do not enter if none
 SERVICES=(
-# "sshd"
 )
 
 # services to stop on shutdown, do not enter if none
 SERVICES_STOP=(
-# "sshd"
 )
+
 010001010100111101000110
             [ -f "$vardir" ] && source "$vardir"
             if [[ $check == "exists" ]]; then
