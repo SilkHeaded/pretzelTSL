@@ -458,6 +458,32 @@ if [[ $servicefunctionality == "true" ]]; then
     done
 fi
 
+x_bright() {
+    local val="${1:-$s_brightness}"
+    [[ $val =~ ^[0-9]+$ ]] && val="${val}%"
+    if command -v brightnessctl &>/dev/null; then
+        brightnessctl set "$val" && k "brightness set to $val"
+    else
+        echo "brightnessctl not installed (try: add brightnessctl)"
+    fi
+}
+
+if [[ $s_brightness != "default" ]]; then
+    x_bright
+fi
+
+if [[ $s_audio != "mute" ]]; then
+    if command -v pactl &>/dev/null; then
+        pactl set-sink-mute @DEFAULT_SINK@ 0 &>/dev/null
+        pactl set-sink-volume @DEFAULT_SINK@ $s_audio &>/dev/null
+        k "set volume to $s_audio via pactl"
+    fi
+else
+    if command -v pactl &>/dev/null; then
+        pactl set-sink-mute @DEFAULT_SINK@ 1 &>/dev/null
+        k "set volume mute via pactl"
+    fi
+fi
 
 # -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- commands -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 x_usage() { warn "usage: $1"; return 1; }
@@ -568,6 +594,22 @@ x_wifi() {
     fi
 }
 
+x_switchshell() {
+  local target_shell=$(which "$1" 2>/dev/null)
+  if [[ -z "$target_shell" ]]; then
+    echo "error: shell '$1' not found in PATH."
+    return 1
+  fi
+
+  if [[ "$EUID" -eq 0 ]] || [[ -n "$2" && "$2" == "root" ]]; then
+    sudo chsh -s "$target_shell" root
+    echo "root shell changed to $target_shell."
+  else
+    chsh -s "$target_shell"
+    echo "Current user shell changed to $target_shell."
+  fi
+}
+
 # failed: services that crashed
 x_failed() {
     case "$INIT_SYS" in
@@ -610,17 +652,6 @@ x_temp() {
     fi
 }
 
-# bright [n]: set brightness, defaults to s_brightness from the var file
-x_bright() {
-    local val="${1:-$s_brightness}"
-    [[ $val =~ ^[0-9]+$ ]] && val="${val}%"
-    if command -v brightnessctl &>/dev/null; then
-        brightnessctl set "$val" && k "brightness set to $val"
-    else
-        warn "brightnessctl not installed (try: add brightnessctl)"
-    fi
-}
-
 # time: date, timezone, ntp sync state
 x_time() {
     if command -v timedatectl &>/dev/null; then
@@ -639,6 +670,17 @@ x_host() {
     else
         hostname "$1" && k "hostname is now $1 (until reboot)"
     fi
+}
+
+
+x_howto() {
+  local guiee="$(command -v "$1" 2>/dev/null) || return 1).txt"
+  if [[ -f "$guiee" ]]; then
+    cat "$guiee"
+  else
+    echo "file not found: $guiee, make a new guide in"
+    return 1
+  fi
 }
 
 # adduser <name> / deluser <name>  (uses useradd, so not busybox/alpine)
@@ -666,8 +708,8 @@ x_banner() {
 
 echo "$txt"
 cat <<'010001010100111101000110'
-welcome to Pretzel, this is created by me lol :3
-
+welcome to Pretzel. 
+help for help
 configurations are located in the var file 
 
 1. install services/packages with add "example"
@@ -677,10 +719,12 @@ configurations are located in the var file
 check with "help" if help is needed.
 
 010001010100111101000110
-while read -rp "> " ch; do
+while read -r -p "> " -a rest; do
+    ch="${rest[0]}"
+    rest=("${rest[@]:1}")
     case $ch in
         exit|quit|q|ex|qa|imout) exit 0 ;;
-        add|install) ainst $@ ;;
+        install) ainst $@ ;;
         cd|direnter|dir) cd "${rest[0]:-$HOME}" || warn "no such directory" ;;
         ls|ll|sl) ls --color=auto -lah "${rest[@]}" ;;
         pwd) pwd ;;
@@ -692,24 +736,31 @@ while read -rp "> " ch; do
         procs|ps) x_procs "${rest[@]}" ;;
         kill|oof|processkill|kl) x_kill "${rest[@]}" ;;
         failed|fail|servicecrash) x_failed ;;
-        svcs|runningservices) x_svcs ;;
+        listservices) x_svcs ;;
         cron|wire|send|filetrans) x_cron ;;
         view) x_view "${rest[@]}" ;;
         edit) x_edit "${rest[@]}" ;;
-        bak|backup) x_bak "${rest[@]}" ;;
+        backup) x_bak "${rest[@]}" ;;
         tailf|follow) x_tailf "${rest[@]}" ;;
-        find|ff) x_find "${rest[@]}" ;;
-        sizes|du) x_sizes "${rest[@]}" ;;
-        disks|lsblk) x_disks ;;
-        temp|tempatures) x_temp ;;
-        bright|brightness|br) x_bright "${rest[@]}" ;;
+        find) x_find "${rest[@]}" ;;
+        sizes) x_sizes "${rest[@]}" ;;
+        disks) x_disks ;;
+        tempatures) x_temp ;;
+        brightness|br) x_bright "${rest[@]}" ;;
         time|date|td) x_time ;;
-        host|hostname|hn) x_host "${rest[@]}" ;;
+        hostname) x_host "${rest[@]}" ;;
         adduser) x_adduser "${rest[@]}" ;;
         deluser) x_deluser "${rest[@]}" ;;
-        banner|logo) x_banner ;;
-        selfup|selfupdate|update|upg|upd)      x_selfupdate ;;
+        banner) x_banner ;;
+        update|upd)      x_selfupdate ;;
         top|pro|btop|htop|gotop) $top ;;
+        ncdu) sudo ncdu -xe --group-directories-first --confirm-quit --exclude-kernfs / ;;
+        ff|neofetch|fastfetch|fast) fastfetch ;;
+        bashrc|bashconfig) $x_edit ~/.bashrc ;;
+        pacnumber|numberpkg) pacman -Q | wc -l ;;
+        switchshell) x_switchshell "${rest[@]}" ;;
+        config) x_edit $filedir/c.txt ;;
+        help) x_view "$filedir/help.txt" ;;
         "/") ${rest[@]} ;;
         "") ;;
         *) echo "pretzel: $ch: command not found, run bash commands like \"/(bash)\"" ;;
