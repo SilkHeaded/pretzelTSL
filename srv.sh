@@ -40,25 +40,22 @@ check="exists"                      # do not change
 
 c_interface=""                      # set to none (recommended) to choose the interface
 c_ip="1.1.1.1"                      # to check network
-i_editor="vim"                      # editing a file
-i_seditor="nano -liEBm -T 4"
+i_editor="nano -liEBm -T 4"         # editing a file
 i_viewer="nano -vlwc"               # viewing a file
 c_upgrader="topgrade"               # the upgrader, like pacman -Syu, or apt update
-s_brightness="default"              # set brightness, set to "default" for default, or set to 21% or something like that
-top="htop"                          # set the top for top command
-u_check="false"                     # check for a new version on start
-s_audio="mute"                      # set volume, set to mute if no audio
+s_brightness="50%"                  # set brightness
 
-servicefunctionality="false"        # turn on services on start/shutdown
+servicefunctionality="true"         # turn on services on start/shutdown
 
 # services to start on boot, do not enter if none
 SERVICES=(
+# "sshd"
 )
 
 # services to stop on shutdown, do not enter if none
 SERVICES_STOP=(
+# "sshd"
 )
-
 010001010100111101000110
             [ -f "$vardir" ] && source "$vardir"
             if [[ $check == "exists" ]]; then
@@ -76,13 +73,15 @@ SERVICES_STOP=(
     esac
 fi
 
+
 dependencies_p=(topgrade nano bash fzf figlet lolcat)
 for dep in "${dependencies_p[@]}"; do
     command -v "$dep" &>/dev/null || echo "[warning] missing dependency: $dep"
 done
 
+
 clear
-txt="$(figlet -f small "pretzelTSL" | lolcat -tfS 09814370 -p 6)"
+echo "$(figlet -f small "pretzelTSL" | lolcat -tfS 09814370 -p 6)"
 
 error() {
     echo -e "[\e[91;1mcrash\e[0m] $1"; exit 1
@@ -487,285 +486,3 @@ else
         k "set volume mute via pactl"
     fi
 fi
-
-# -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- commands -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
-x_usage() { warn "usage: $1"; return 1; }
-
-# myip: local addresses + public ip
-x_myip() {
-    info "local:  $(ip -4 -br addr | awk '$1!="lo"{printf "%s=%s  ", $1, $3}')"
-    if command -v curl &>/dev/null; then
-        local pub
-        pub=$(curl -fsS --max-time 3 https://ifconfig.me 2>/dev/null)
-        [ -n "$pub" ] && info "public: $pub" || warn "couldn't get public ip (offline?)"
-    else
-        warn "curl not installed, skipping public ip"
-    fi
-}
-
-# procs [cpu|mem]: top 10 processes
-x_procs() {
-    local key="-%cpu"
-    [ "$1" = "mem" ] && key="-%mem"
-    ps aux --sort="$key" | head -n 11
-}
-
-# kill <name|pid>: confirm before killing
-x_kill() {
-    [ -z "$1" ] && { x_usage "kill <name|pid>"; return 1; }
-    local pids
-    if [[ $1 =~ ^[0-9]+$ ]]; then
-        pids="$1"
-    else
-        pids=$(pgrep -x "$1" | paste -sd,)
-    fi
-    [ -z "$pids" ] && { warn "no process matching '$1'"; return 1; }
-    ps -o pid,user,etime,cmd -p "$pids"
-    read -rp "kill these? [y/N] " yn
-    if [[ $yn == [yY] ]]; then
-        kill ${pids//,/ } && k "sent SIGTERM"
-    else
-        info "cancelled"
-    fi
-}
-
-# port <n>: what's using a port
-x_port() {
-    [ -z "$1" ] && { x_usage "port <number>"; return 1; }
-    ss -tulpn | awk -v p="$1" 'NR==1 || $5 ~ (":" p "$")'
-}
-
-# bak <file>: timestamped backup next to the original
-x_bak() {
-    [ -f "$1" ] || { warn "file not found: $1"; return 1; }
-    local dest="$1.bak.$(date +%Y%m%d-%H%M%S)"
-    cp -a "$1" "$dest" && k "backed up to $dest"
-}
-
-# view / edit <file>: use the viewer/editor from the var file
-x_view() { [ -z "$1" ] && { x_usage "view <file>"; return 1; }; $i_viewer "$1"; }
-x_edit() { [ -z "$1" ] && { x_usage "edit <file>"; return 1; }; $i_editor "$1"; }
-
-# tailf <file>: follow a file (ctrl+c to stop, needs the INT trap, see notes)
-x_tailf() {
-    [ -f "$1" ] || { warn "file not found: $1"; return 1; }
-    tail -n 30 -f "$1"
-}
-
-# find [dir]: fuzzy-find a file with fzf, opens it in the viewer
-x_find() {
-    local sel
-    sel=$(find "${1:-.}" -type f 2>/dev/null | fzf --height=40% --border --prompt="file > " --header="enter to view, esc to cancel")
-    [ -n "$sel" ] && $i_viewer "$sel"
-}
-
-# sizes [dir]: biggest things in a directory
-x_sizes() {
-    du -h --max-depth=1 "${1:-.}" 2>/dev/null | sort -h | tail -n 16
-}
-
-# disks: block devices and mounts
-x_disks() {
-    lsblk -f
-}
-
-# ping [host]: 4 pings, defaults to c_ip
-x_ping() {
-    ping -c 4 "${1:-$c_ip}"
-}
-
-# dns <host>: resolve a name
-x_dns() {
-    [ -z "$1" ] && { x_usage "dns <hostname>"; return 1; }
-    if command -v dig &>/dev/null; then
-        dig +short "$1"
-    elif command -v nslookup &>/dev/null; then
-        nslookup "$1"
-    else
-        getent hosts "$1" || warn "couldn't resolve $1"
-    fi
-}
-
-# wifi: scan nearby networks
-x_wifi() {
-    if command -v nmcli &>/dev/null; then
-        nmcli -f SSID,CHAN,SIGNAL,SECURITY dev wifi list
-    elif command -v iw &>/dev/null; then
-        iw dev "$c_interface" scan | grep -E 'SSID|signal'
-    else
-        warn "need nmcli or iw for scanning"
-    fi
-}
-
-x_switchshell() {
-  local target_shell=$(which "$1" 2>/dev/null)
-  if [[ -z "$target_shell" ]]; then
-    echo "error: shell '$1' not found in PATH."
-    return 1
-  fi
-
-  if [[ "$EUID" -eq 0 ]] || [[ -n "$2" && "$2" == "root" ]]; then
-    sudo chsh -s "$target_shell" root
-    echo "root shell changed to $target_shell."
-  else
-    chsh -s "$target_shell"
-    echo "Current user shell changed to $target_shell."
-  fi
-}
-
-# failed: services that crashed
-x_failed() {
-    case "$INIT_SYS" in
-        systemd) systemctl --failed --no-pager ;;
-        openrc)  rc-status --crashed ;;
-        *)       warn "no supported service manager" ;;
-    esac
-}
-
-# svcs: running services
-x_svcs() {
-    case "$INIT_SYS" in
-        systemd) systemctl list-units --type=service --state=running --no-pager ;;
-        openrc)  rc-status ;;
-        *)       warn "no supported service manager" ;;
-    esac
-}
-
-# cron: root crontab and timers
-x_cron() {
-    crontab -l 2>/dev/null || info "no root crontab"
-    if [ "$INIT_SYS" = "systemd" ]; then
-        div "TIMERS"
-        systemctl list-timers --no-pager
-    fi
-}
-
-# temp: cpu/board temperatures
-x_temp() {
-    if command -v sensors &>/dev/null; then
-        sensors
-    else
-        local found=0 z
-        for z in /sys/class/thermal/thermal_zone*/temp; do
-            [ -r "$z" ] || continue
-            found=1
-            info "$(basename "$(dirname "$z")"): $(( $(cat "$z") / 1000 ))C"
-        done
-        [ "$found" -eq 0 ] && warn "no sensors found (try: add lm_sensors)"
-    fi
-}
-
-# time: date, timezone, ntp sync state
-x_time() {
-    if command -v timedatectl &>/dev/null; then
-        timedatectl
-    else
-        date
-    fi
-}
-
-# host [newname]: show or change hostname
-x_host() {
-    if [ -z "$1" ]; then
-        hostname
-    elif command -v hostnamectl &>/dev/null; then
-        hostnamectl set-hostname "$1" && k "hostname is now $1"
-    else
-        hostname "$1" && k "hostname is now $1 (until reboot)"
-    fi
-}
-
-
-x_howto() {
-  local guiee="$(command -v "$1" 2>/dev/null) || return 1).txt"
-  if [[ -f "$guiee" ]]; then
-    cat "$guiee"
-  else
-    echo "file not found: $guiee, make a new guide in"
-    return 1
-  fi
-}
-
-# adduser <name> / deluser <name>  (uses useradd, so not busybox/alpine)
-x_adduser() {
-    local u="$1"
-    [ -z "$u" ] && { x_usage "adduser <name>"; return 1; }
-    id "$u" &>/dev/null && { warn "$u already exists"; return 1; }
-    useradd -m -s /bin/bash "$u" && k "created $u" && passwd "$u"
-}
-
-x_deluser() {
-    local u="$1" c
-    [ -z "$u" ] && { x_usage "deluser <name>"; return 1; }
-    id "$u" &>/dev/null || { warn "no such user: $u"; return 1; }
-    [ "$u" = "root" ] && { warn "not deleting root"; return 1; }
-    read -rp "type '$u' to delete the user AND their home dir: " c
-    [ "$c" = "$u" ] || { info "cancelled"; return 0; }
-    userdel -r "$u" && k "deleted $u"
-}
-
-# banner: reprint the logo
-x_banner() {
-    echo "$txt"
-}
-
-echo "$txt"
-cat <<'010001010100111101000110'
-welcome to Pretzel. 
-help for help
-configurations are located in the var file 
-
-1. install services/packages with add "example"
-2. remove with rem "example"
-3. search if a service is active with ser "example"
-4. and more commands!
-check with "help" if help is needed.
-
-010001010100111101000110
-while read -r -p "> " -a rest; do
-    ch="${rest[0]}"
-    rest=("${rest[@]:1}")
-    case $ch in
-        exit|quit|q|ex|qa|imout) exit 0 ;;
-        install) ainst $@ ;;
-        cd|direnter|dir) cd "${rest[0]:-$HOME}" || warn "no such directory" ;;
-        ls|ll|sl) ls --color=auto -lah "${rest[@]}" ;;
-        pwd) pwd ;;
-        myip|ip|ifconfig|ipconfig|ifcon) x_myip ;;
-        ping|pong) x_ping "${rest[@]}" ;;
-        dns)  x_dns "${rest[@]}" ;;
-        wifi|router|wf) x_wifi ;;
-        port) x_port "${rest[@]}" ;;
-        procs|ps) x_procs "${rest[@]}" ;;
-        kill|oof|processkill|kl) x_kill "${rest[@]}" ;;
-        failed|fail|servicecrash) x_failed ;;
-        listservices) x_svcs ;;
-        cron|wire|send|filetrans) x_cron ;;
-        view) x_view "${rest[@]}" ;;
-        edit) x_edit "${rest[@]}" ;;
-        backup) x_bak "${rest[@]}" ;;
-        tailf|follow) x_tailf "${rest[@]}" ;;
-        find) x_find "${rest[@]}" ;;
-        sizes) x_sizes "${rest[@]}" ;;
-        disks) x_disks ;;
-        tempatures) x_temp ;;
-        brightness|br) x_bright "${rest[@]}" ;;
-        time|date|td) x_time ;;
-        hostname) x_host "${rest[@]}" ;;
-        adduser) x_adduser "${rest[@]}" ;;
-        deluser) x_deluser "${rest[@]}" ;;
-        banner) x_banner ;;
-        update|upd)      x_selfupdate ;;
-        top|pro|btop|htop|gotop) $top ;;
-        ncdu) sudo ncdu -xe --group-directories-first --confirm-quit --exclude-kernfs / ;;
-        ff|neofetch|fastfetch|fast) fastfetch ;;
-        bashrc|bashconfig) $x_edit ~/.bashrc ;;
-        pacnumber|numberpkg) pacman -Q | wc -l ;;
-        switchshell) x_switchshell "${rest[@]}" ;;
-        config) x_edit $filedir/c.txt ;;
-        help) x_view "$filedir/help.txt" ;;
-        "/") ${rest[@]} ;;
-        "") ;;
-        *) echo "pretzel: $ch: command not found, run bash commands like \"/(bash)\"" ;;
-    esac
-done
