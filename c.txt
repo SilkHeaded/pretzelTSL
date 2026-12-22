@@ -1,1 +1,46 @@
-wlcome
+Pretzel is a server launcher for easy going users, commands consist of these.
+
+files
+  ls                    list files
+  cd [dir]              change directory
+  pwd                   show current directory
+  find [dir]            fuzzy find a file and view it
+  view <file>           open in viewer
+  edit <file>           open in editor
+  backup <file>         timestamped copy
+  follow <file>         follow a file (ctrl+c stops)
+  sizes [dir]           biggest items
+ 
+network
+  ip                    local and public ip
+  ping [host]           4 pings
+  dns <host>            look up a name
+  wifi                  scan networks
+  port <number>         what is using a port
+ 
+system
+  procs [cpu|mem]       top processes
+  kill <name|pid>       kill, asks first
+  failed                crashed services
+  listservices          running services
+  cron                  crontab and timers
+  disks                 drives and mounts
+  ncdu                  disk usage browser
+  tempatures            temperatures
+  time                  date and timezone
+  hostname [name]       show or set hostname
+  brightness [value]    set brightness
+  fastfetch             system info
+  pacnumber             package count (pacman)
+ 
+users
+  adduser <name>        create a user
+  deluser <name>        delete user and home
+  switchshell <shell>   change root shell
+ 
+pretzel
+  help                  this guide
+  banner                show logo
+  update                update pretzel (needs u_url in var)
+  / <command>           run any command
+  exit                  quit (or q)
