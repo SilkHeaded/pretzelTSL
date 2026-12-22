@@ -39,12 +39,8 @@ if [ -n "$1" ]; then
 check="exists"                      # do not change
 
 c_interface=""                      # set to none (recommended) to choose the interface
-c_ip="1.1.1.1"                      # to check network
-i_editor="nano -liEBm -T 4"         # editing a file
-i_viewer="nano -vlwc"               # viewing a file
 c_upgrader="topgrade"               # the upgrader, like pacman -Syu, or apt update
 s_brightness="50%"                  # set brightness
-
 servicefunctionality="true"         # turn on services on start/shutdown
 
 # services to start on boot, do not enter if none
